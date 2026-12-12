@@ -31,7 +31,7 @@ jobs:
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/local-notifications@6 @capgo/capacitor-native-biometric@6
           mkdir www
           cp ../hisab.html www/index.html
-          npx cap init "দৈনিক হিসাব" com.samiul.hisab --web-dir=www
+          npx cap init "Hisab" com.samiul.dailyhisab --web-dir=www
           npx cap add android
 
       - name: Add permissions
@@ -39,17 +39,34 @@ jobs:
           cd app
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n</manifest>#' android/app/src/main/AndroidManifest.xml
 
-      - name: App icon (optional)
-        continue-on-error: true
+      - name: App icon
         run: |
-          LOGO=$(ls *.png 2>/dev/null | head -1)
-          if [ -n "$LOGO" ]; then
-            cd app
-            mkdir -p assets
-            convert "../$LOGO" -resize 1024x1024 assets/icon-only.png
-            npm i -D @capacitor/assets
-            npx capacitor-assets generate --android --iconBackgroundColor '#12332B' --iconBackgroundColorDark '#12332B'
-          fi
+          LOGO=$(ls *.png | head -1)
+          echo "Using logo: $LOGO"
+          RES=app/android/app/src/main/res
+          for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read n s f <<< "$d"
+            mkdir -p "$RES/mipmap-$n"
+            convert "$LOGO" -resize ${s}x${s} "$RES/mipmap-$n/ic_launcher.png"
+            convert "$LOGO" -resize ${s}x${s} "$RES/mipmap-$n/ic_launcher_round.png"
+            convert "$LOGO" -resize ${f}x${f} "$RES/mipmap-$n/ic_launcher_foreground.png"
+          done
+          mkdir -p "$RES/values" "$RES/mipmap-anydpi-v26"
+          cat > "$RES/values/ic_launcher_background.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#12332B</color>
+          </resources>
+          XML
+          for f in ic_launcher ic_launcher_round; do
+            cat > "$RES/mipmap-anydpi-v26/$f.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          XML
+          done
 
       - name: Sync and build
         run: |
@@ -60,5 +77,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: daily-hisab-apk
+          name: Hisab-apk
           path: app/android/app/build/outputs/apk/debug/app-debug.apk
